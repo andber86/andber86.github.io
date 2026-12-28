@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#a8743f">
+  <title>Grounds</title>
+  <style>
+    html { height: 100%; }
+    body {
+      margin: 0; min-height: 100%; display: grid; place-items: center; padding: 16px; box-sizing: border-box; text-align: center;
+      font: 18px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #f4f1e8;
+      background: linear-gradient(#5d9bd0, #e4cfae 58%, #d9ad6c 59%, #a8743f) fixed;
+    }
+    main { background: rgba(14, 22, 38, 0.88); border-radius: 16px; padding: 24px 32px; max-width: 26em; }
+    h1 { margin: 0; font-size: 2.4em; }
+    p { margin: 12px 0; }
+    a, button {
+      display: inline-block; margin-top: 8px; padding: 12px 32px; border: 0; border-radius: 10px;
+      font: inherit; font-weight: 700; color: #0e1626; background: #ffb43a; text-decoration: none; cursor: pointer;
+    }
+    [hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Grounds</h1>
+    <p id="text" role="status">Looking for the game…</p>
+    <a id="play" hidden>Play</a>
+    <button id="again" type="button" hidden>Try again</button>
+  </main>
+  <script>
+    // demo.json, next to this page, holds the game's address while it is on: scripts/demo-page.mjs writes it.
+    // Read from GitHub's API first: the copy served by Pages may be ten minutes old.
+    const SOURCES = [
+      ['https://api.github.com/repos/andber86/andber86.github.io/contents/grounds/demo.json', { Accept: 'application/vnd.github.raw+json' }],
+      ['demo.json?t=' + Date.now(), {}],
+    ];
+    const ADDRESS = /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/;
+    const text = document.getElementById('text');
+    const play = document.getElementById('play');
+    const again = document.getElementById('again');
+
+    async function address() {
+      for (const [source, headers] of SOURCES) {
+        try {
+          const res = await fetch(source, { headers, cache: 'no-store' });
+          if (!res.ok) continue;
+          const { url } = await res.json();
+          return ADDRESS.test(url) ? url : null;
+        } catch { /* the next source */ }
+      }
+      return null;
+    }
+
+    // Only the game's own server allows this read: Cloudflare's error page, when the PC is off, does not.
+    async function answers(url) {
+      try { return (await fetch(url + '/', { cache: 'no-store', signal: AbortSignal.timeout(8000) })).ok; } catch { return false; }
+    }
+
+    async function look() {
+      again.hidden = true;
+      text.textContent = 'Looking for the game…';
+      const url = await address();
+      if (url && await answers(url)) {
+        text.textContent = 'The game is on.';
+        play.href = url;
+        play.hidden = false;
+        location.assign(url);
+        return;
+      }
+      text.textContent = 'The game is off right now. Come back later.';
+      again.hidden = false;
+    }
+    again.addEventListener('click', look);
+    look();
+  </script>
+</body>
+</html>
