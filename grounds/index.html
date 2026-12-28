@@ -2,9 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
   <meta name="theme-color" content="#a8743f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Grounds">
   <title>Grounds</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-180.png">
   <style>
     html { height: 100%; }
     body {
@@ -15,7 +21,9 @@
     main { background: rgba(14, 22, 38, 0.88); border-radius: 16px; padding: 24px 32px; max-width: 26em; }
     h1 { margin: 0; font-size: 2.4em; }
     p { margin: 12px 0; }
-    a, button {
+    /* The whole page. No viewport-fit=cover above: the browser keeps it all clear of the notch, the game cannot know of it in here. */
+    iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+    button {
       display: inline-block; margin-top: 8px; padding: 12px 32px; border: 0; border-radius: 10px;
       font: inherit; font-weight: 700; color: #0e1626; background: #ffb43a; text-decoration: none; cursor: pointer;
     }
@@ -26,10 +34,11 @@
   <main>
     <h1>Grounds</h1>
     <p id="text" role="status">Looking for the game…</p>
-    <a id="play" hidden>Play</a>
     <button id="again" type="button" hidden>Try again</button>
   </main>
   <script>
+    // The game opens inside this page: the address in the bar stays this one, so what is installed from here, or saved, still
+    // works when the game's own address changes.
     // demo.json, next to this page, holds the game's address while it is on: scripts/demo-page.mjs writes it.
     // Read from GitHub's API first: the copy served by Pages may be ten minutes old.
     const SOURCES = [
@@ -38,7 +47,7 @@
     ];
     const ADDRESS = /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/;
     const text = document.getElementById('text');
-    const play = document.getElementById('play');
+    let game = null;   // { url, frame } while it is open
     const again = document.getElementById('again');
 
     async function address() {
@@ -63,15 +72,29 @@
       text.textContent = 'Looking for the game…';
       const url = await address();
       if (url && await answers(url)) {
-        text.textContent = 'The game is on.';
-        play.href = url;
-        play.hidden = false;
-        location.assign(url);
+        const frame = document.createElement('iframe');
+        frame.title = 'Grounds';
+        frame.allow = 'autoplay; fullscreen';
+        frame.addEventListener('load', () => frame.focus());   // or the keys would not reach the game before a click
+        frame.src = url + '/';
+        document.body.append(frame);
+        game = { url, frame };
         return;
       }
       text.textContent = 'The game is off right now. Come back later.';
       again.hidden = false;
     }
+    // An installed app stays in memory for days: back on screen, its game may have moved to another address.
+    document.addEventListener('visibilitychange', async () => {
+      const open = game;
+      if (document.hidden || !open) return;
+      const url = await address();
+      // Only for another game that is on: a phone just woken may have no network yet, and the match goes on.
+      if (!url || url === open.url || !await answers(url) || game !== open) return;
+      open.frame.remove();
+      game = null;
+      look();
+    });
     again.addEventListener('click', look);
     look();
   </script>
