@@ -84,14 +84,17 @@
       text.textContent = 'The game is off right now. Come back later.';
       again.hidden = false;
     }
-    // The player's name is kept here, in this browser: the game's own address changes, and what the browser keeps for it goes with it.
-    // The other side is client/net/kept-name.ts. Only the game open in the frame is heard and answered.
-    const NAME = 'grounds.name';
+    // The player's name and settings are kept here, in this browser: the game's own address changes, and what the browser keeps for it
+    // goes with it. The other side is client/net/fixed-page.ts. Only the game open in the frame is heard and answered.
+    const KEPT = ['name', 'settings'];
     addEventListener('message', ({ source, origin, data }) => {
       if (!game || source !== game.frame.contentWindow || origin !== game.url) return;
       try {
-        if (data?.grounds === 'name?') source.postMessage({ grounds: 'name', name: localStorage.getItem(NAME) }, origin);
-        else if (data?.grounds === 'name' && typeof data.name === 'string') localStorage.setItem(NAME, data.name.slice(0, 64));
+        for (const what of KEPT) {
+          const text = data?.[what];
+          if (data?.grounds === what + '?') source.postMessage({ grounds: what, [what]: localStorage.getItem('grounds.' + what) }, origin);
+          else if (data?.grounds === what && typeof text === 'string' && text.length <= 4096) localStorage.setItem('grounds.' + what, text);
+        }
       } catch { /* no storage: the game keeps it by itself */ }
     });
     // An installed app stays in memory for days: back on screen, its game may have moved to another address.
