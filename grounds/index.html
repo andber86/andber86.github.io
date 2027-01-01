@@ -84,6 +84,16 @@
       text.textContent = 'The game is off right now. Come back later.';
       again.hidden = false;
     }
+    // The player's name is kept here, in this browser: the game's own address changes, and what the browser keeps for it goes with it.
+    // The other side is client/net/kept-name.ts. Only the game open in the frame is heard and answered.
+    const NAME = 'grounds.name';
+    addEventListener('message', ({ source, origin, data }) => {
+      if (!game || source !== game.frame.contentWindow || origin !== game.url) return;
+      try {
+        if (data?.grounds === 'name?') source.postMessage({ grounds: 'name', name: localStorage.getItem(NAME) }, origin);
+        else if (data?.grounds === 'name' && typeof data.name === 'string') localStorage.setItem(NAME, data.name.slice(0, 64));
+      } catch { /* no storage: the game keeps it by itself */ }
+    });
     // An installed app stays in memory for days: back on screen, its game may have moved to another address.
     document.addEventListener('visibilitychange', async () => {
       const open = game;
